@@ -1,0 +1,179 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Cloud sync settings and storage summary for an authenticated user.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "Firebase Auth UID of the profile owner."
+        },
+        "displayName": {
+          "type": "string",
+          "description": "User display name."
+        },
+        "email": {
+          "type": "string",
+          "description": "Optional user email address."
+        },
+        "syncEnabled": {
+          "type": "boolean",
+          "description": "Whether automatic cloud sync is enabled."
+        },
+        "cloudFileCount": {
+          "type": "integer",
+          "description": "Total number of cloud-synced files."
+        },
+        "cloudBytesUsed": {
+          "type": "integer",
+          "description": "Total size in bytes across synced files."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when created (FieldValue.serverTimestamp())."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when last updated (FieldValue.serverTimestamp())."
+        }
+      },
+      "required": [
+        "userId",
+        "displayName",
+        "syncEnabled",
+        "cloudFileCount",
+        "cloudBytesUsed",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "CloudFileRecord": {
+      "title": "CloudFileRecord",
+      "description": "Metadata and optional inline encrypted or small file payload synced to Firestore.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "Firebase Auth UID of the file owner."
+        },
+        "name": {
+          "type": "string",
+          "description": "File or folder name."
+        },
+        "relativePath": {
+          "type": "string",
+          "description": "Normalized workspace relative path."
+        },
+        "mimeType": {
+          "type": "string",
+          "description": "Detected MIME type."
+        },
+        "category": {
+          "type": "string",
+          "enum": ["DOCUMENT", "IMAGE", "VIDEO", "AUDIO", "ARCHIVE", "VAULT", "OTHER"],
+          "description": "File category classification."
+        },
+        "sizeBytes": {
+          "type": "integer",
+          "description": "Original file size in bytes."
+        },
+        "sha256": {
+          "type": "string",
+          "description": "SHA-256 hex digest of the file."
+        },
+        "encrypted": {
+          "type": "boolean",
+          "description": "Whether the synced payload is AES-256-GCM encrypted."
+        },
+        "starred": {
+          "type": "boolean",
+          "description": "Whether the user starred this item."
+        },
+        "folder": {
+          "type": "boolean",
+          "description": "Whether this entry represents a directory."
+        },
+        "hasPayload": {
+          "type": "boolean",
+          "description": "Whether inline Base64 content is stored in payloadBase64."
+        },
+        "payloadBase64": {
+          "type": "string",
+          "description": "Optional Base64-encoded file bytes (omitted when null)."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when created (FieldValue.serverTimestamp())."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when last updated (FieldValue.serverTimestamp())."
+        }
+      },
+      "required": [
+        "userId",
+        "name",
+        "relativePath",
+        "mimeType",
+        "category",
+        "sizeBytes",
+        "sha256",
+        "encrypted",
+        "starred",
+        "folder",
+        "hasPayload",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "SyncActivityLog": {
+      "title": "SyncActivityLog",
+      "description": "Immutable activity audit trail for sync and encryption operations.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "Firebase Auth UID of the actor."
+        },
+        "action": {
+          "type": "string",
+          "enum": ["UPLOAD", "DOWNLOAD", "ENCRYPT", "DECRYPT", "DELETE", "RENAME", "ARCHIVE"],
+          "description": "Operation type."
+        },
+        "targetName": {
+          "type": "string",
+          "description": "Affected file or folder name."
+        },
+        "detail": {
+          "type": "string",
+          "description": "Human-readable action summary."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when logged (FieldValue.serverTimestamp())."
+        }
+      },
+      "required": ["userId", "action", "targetName", "detail", "createdAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Per-user cloud sync profile and usage counters."
+    },
+    "/users/{userId}/cloudFiles/{fileId}": {
+      "schema": { "$ref": "#/entities/CloudFileRecord" },
+      "description": "User-scoped cloud-synced file records and inline payloads."
+    },
+    "/users/{userId}/activityLogs/{logId}": {
+      "schema": { "$ref": "#/entities/SyncActivityLog" },
+      "description": "User-scoped immutable cloud sync and vault activity log."
+    }
+  }
+}

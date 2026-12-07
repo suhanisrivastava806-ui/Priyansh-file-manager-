@@ -1,0 +1,128 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global default deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isValidUserProfile(data) {
+      return data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
+             data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 80 &&
+             (!('email' in data) || (data.email is string && data.email.size() <= 120)) &&
+             data.syncEnabled is bool &&
+             data.cloudFileCount is int && data.cloudFileCount >= 0 && data.cloudFileCount <= 100000 &&
+             data.cloudBytesUsed is int && data.cloudBytesUsed >= 0 && data.cloudBytesUsed <= 107374182400 &&
+             data.createdAt is timestamp && data.createdAt <= request.time &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidCloudFile(data) {
+      return data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
+             data.name is string && data.name.size() >= 1 && data.name.size() <= 200 &&
+             data.relativePath is string && data.relativePath.size() >= 1 && data.relativePath.size() <= 500 &&
+             data.mimeType is string && data.mimeType.size() >= 1 && data.mimeType.size() <= 120 &&
+             data.category in ['DOCUMENT', 'IMAGE', 'VIDEO', 'AUDIO', 'ARCHIVE', 'VAULT', 'OTHER'] &&
+             data.sizeBytes is int && data.sizeBytes >= 0 && data.sizeBytes <= 10737418240 &&
+             data.sha256 is string && data.sha256.size() <= 64 &&
+             data.encrypted is bool &&
+             data.starred is bool &&
+             data.folder is bool &&
+             data.hasPayload is bool &&
+             (!('payloadBase64' in data) || (data.payloadBase64 is string && data.payloadBase64.size() <= 720000)) &&
+             data.createdAt is timestamp && data.createdAt <= request.time &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidActivityLog(data) {
+      return data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
+             data.action in ['UPLOAD', 'DOWNLOAD', 'ENCRYPT', 'DECRYPT', 'DELETE', 'RENAME', 'ARCHIVE'] &&
+             data.targetName is string && data.targetName.size() >= 1 && data.targetName.size() <= 200 &&
+             data.detail is string && data.detail.size() <= 300 &&
+             data.createdAt is timestamp && data.createdAt <= request.time;
+    }
+
+    match /users/{userId} {
+      allow get: if isOwner(userId) && isValidId(userId);
+      allow list: if false;
+
+      allow create: if isOwner(userId) &&
+                       isValidId(userId) &&
+                       incoming().userId == request.auth.uid &&
+                       incoming().keys().hasAll(['userId', 'displayName', 'syncEnabled', 'cloudFileCount', 'cloudBytesUsed', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['userId', 'displayName', 'email', 'syncEnabled', 'cloudFileCount', 'cloudBytesUsed', 'createdAt', 'updatedAt']) &&
+                       isValidUserProfile(incoming());
+
+      allow update: if isOwner(userId) &&
+                       isValidId(userId) &&
+                       isValidUserProfile(incoming()) &&
+                       incoming().userId == existing().userId &&
+                       incoming().createdAt == existing().createdAt && (
+                         incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'email', 'syncEnabled', 'updatedAt']) ||
+                         incoming().diff(existing()).affectedKeys().hasOnly(['cloudFileCount', 'cloudBytesUsed', 'updatedAt'])
+                       );
+
+      allow delete: if isOwner(userId) && isValidId(userId);
+
+      match /cloudFiles/{fileId} {
+        allow list: if isOwner(userId);
+        allow get: if isOwner(userId) && isValidId(fileId);
+
+        allow create: if isOwner(userId) &&
+                         isValidId(fileId) &&
+                         incoming().userId == request.auth.uid &&
+                         incoming().keys().hasAll(['userId', 'name', 'relativePath', 'mimeType', 'category', 'sizeBytes', 'sha256', 'encrypted', 'starred', 'folder', 'hasPayload', 'createdAt', 'updatedAt']) &&
+                         incoming().keys().hasOnly(['userId', 'name', 'relativePath', 'mimeType', 'category', 'sizeBytes', 'sha256', 'encrypted', 'starred', 'folder', 'hasPayload', 'payloadBase64', 'createdAt', 'updatedAt']) &&
+                         isValidCloudFile(incoming());
+
+        allow update: if isOwner(userId) &&
+                         isValidId(fileId) &&
+                         isValidCloudFile(incoming()) &&
+                         incoming().userId == existing().userId &&
+                         incoming().createdAt == existing().createdAt && (
+                           incoming().diff(existing()).affectedKeys().hasOnly(['name', 'relativePath', 'updatedAt']) ||
+                           incoming().diff(existing()).affectedKeys().hasOnly(['starred', 'updatedAt']) ||
+                           incoming().diff(existing()).affectedKeys().hasOnly(['name', 'relativePath', 'mimeType', 'category', 'sizeBytes', 'sha256', 'encrypted', 'hasPayload', 'payloadBase64', 'updatedAt'])
+                         );
+
+        allow delete: if isOwner(userId) && isValidId(fileId);
+      }
+
+      match /activityLogs/{logId} {
+        allow list: if isOwner(userId);
+        allow get: if isOwner(userId) && isValidId(logId);
+
+        allow create: if isOwner(userId) &&
+                         isValidId(logId) &&
+                         incoming().userId == request.auth.uid &&
+                         incoming().keys().hasAll(['userId', 'action', 'targetName', 'detail', 'createdAt']) &&
+                         incoming().keys().hasOnly(['userId', 'action', 'targetName', 'detail', 'createdAt']) &&
+                         isValidActivityLog(incoming());
+
+        allow update: if false;
+        allow delete: if isOwner(userId) && isValidId(logId);
+      }
+    }
+  }
+}

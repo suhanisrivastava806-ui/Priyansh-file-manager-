@@ -1,0 +1,6 @@
+{
+  "name": "Priyansh File Manager",
+  "description": "Modern Material You file manager with AES-256-GCM encryption vault, cloud sync, storage analyzer, and document preview.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

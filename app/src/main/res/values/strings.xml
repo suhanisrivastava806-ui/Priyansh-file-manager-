@@ -1,0 +1,14 @@
+<resources>
+    <string name="app_name">Priyansh File Manager</string>
+    <string name="nav_files">Files</string>
+    <string name="nav_vault">Vault</string>
+    <string name="nav_cloud">Cloud</string>
+    <string name="nav_storage">Storage</string>
+    <string name="sign_in_with_google">Sign in with Google</string>
+    <string name="auth_subtitle">Encrypted vault, real-time cloud sync, and modern Material You file management.</string>
+    <string name="search_files_hint">Search files &amp; folders…</string>
+    <string name="vault_locked_title">Encryption Vault Locked</string>
+    <string name="vault_locked_subtitle">Enter your Vault PIN to access AES-256-GCM protected files.</string>
+    <string name="empty_folder_title">This space is clear</string>
+    <string name="empty_folder_subtitle">Create a folder, compose a note, or import files from your device.</string>
+</resources>
