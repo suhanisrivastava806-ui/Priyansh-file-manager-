@@ -47,8 +47,10 @@ jobs:
         with:
           gradle-version: '9.3.1'
 
-      - name: Prepare signing keystore and environment
+      - name: Prepare signing keystore, google-services.json, and environment
         working-directory: ${{ env.PROJECT_DIR }}
+        env:
+          GOOGLE_SERVICES_JSON: ${{ secrets.GOOGLE_SERVICES_JSON }}
         run: |
           if [ ! -f debug.keystore ]; then
             if [ -f debug.keystore.base64 ]; then
@@ -59,7 +61,61 @@ jobs:
                 -validity 10000 -dname "CN=Android Debug,O=Android,C=US"
             fi
           fi
+
           touch .env
+
+          if [ ! -f app/google-services.json ]; then
+            if [ -n "$GOOGLE_SERVICES_JSON" ]; then
+              printf '%s' "$GOOGLE_SERVICES_JSON" > app/google-services.json
+              echo "Restored app/google-services.json from GOOGLE_SERVICES_JSON secret."
+            else
+              APP_ID=$(grep -E 'applicationId\s*=' app/build.gradle.kts | head -n 1 | sed -E 's/.*"(.*)".*/\1/')
+              APP_ID="${APP_ID:-com.aistudio.priyanshfiles.kxpqzm}"
+              echo "Warning: app/google-services.json not found; generating CI build config for $APP_ID."
+              echo "Add GOOGLE_SERVICES_JSON in GitHub Actions secrets for Firebase Cloud Sync in CI builds."
+              cat <<EOF > app/google-services.json
+          {
+            "project_info": {
+              "project_number": "000000000000",
+              "project_id": "ci-placeholder-project",
+              "storage_bucket": "ci-placeholder-project.firebasestorage.app"
+            },
+            "client": [
+              {
+                "client_info": {
+                  "mobilesdk_app_id": "1:000000000000:android:0000000000000000000000",
+                  "android_client_info": {
+                    "package_name": "$APP_ID"
+                  }
+                },
+                "oauth_client": [
+                  {
+                    "client_id": "000000000000-ciplaceholder.apps.googleusercontent.com",
+                    "client_type": 3
+                  }
+                ],
+                "api_key": [
+                  {
+                    "current_key": "CI-PLACEHOLDER-KEY"
+                  }
+                ],
+                "services": {
+                  "appinvite_service": {
+                    "other_platform_oauth_client": [
+                      {
+                        "client_id": "000000000000-ciplaceholder.apps.googleusercontent.com",
+                        "client_type": 3
+                      }
+                    ]
+                  }
+                }
+              }
+            ],
+            "configuration_version": "1"
+          }
+          EOF
+            fi
+          fi
 
       - name: Build Debug APK
         working-directory: ${{ env.PROJECT_DIR }}
